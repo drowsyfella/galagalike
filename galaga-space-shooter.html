@@ -192,6 +192,71 @@
         .shake {
             animation: shake 0.3s ease-in-out;
         }
+        
+        /* Mobile Controls */
+        #mobile-controls {
+            display: none;
+            width: 100%;
+            max-width: 800px;
+            margin-top: 20px;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+        }
+        
+        .movement-controls {
+            display: flex;
+            gap: 20px;
+        }
+        
+        .control-btn {
+            width: 80px;
+            height: 80px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 30px;
+            font-weight: bold;
+            background: rgba(0, 255, 0, 0.2);
+            border: 2px solid #00ff00;
+            color: #00ff00;
+            cursor: pointer;
+            user-select: none;
+            transition: all 0.2s;
+            box-shadow: 0 0 10px rgba(0, 255, 0, 0.3);
+        }
+        
+        .control-btn:active {
+            background: rgba(0, 255, 0, 0.5);
+            transform: scale(0.95);
+            box-shadow: 0 0 20px #00ff00;
+        }
+        
+        .square-btn {
+            border-radius: 10px;
+        }
+        
+        .round-btn {
+            border-radius: 50%;
+            width: 100px;
+            height: 100px;
+            background: rgba(255, 0, 0, 0.2);
+            border: 2px solid #ff0000;
+            color: #ff0000;
+            box-shadow: 0 0 10px rgba(255, 0, 0, 0.3);
+        }
+        
+        .round-btn:active {
+            background: rgba(255, 0, 0, 0.5);
+            box-shadow: 0 0 20px #ff0000;
+        }
+        
+        /* Show mobile controls on touch devices */
+        @media (max-width: 768px), (hover: none) and (pointer: coarse) {
+            #mobile-controls {
+                display: flex;
+            }
+        }
     </style>
 </head>
 <body>
@@ -218,6 +283,15 @@
             <div style="font-size: 24px; margin-top: 10px;">ENEMIES DESTROYED: <span id="finalEnemies">0</span></div>
             <button onclick="restartGame()">PLAY AGAIN</button>
         </div>
+    </div>
+
+    <!-- Mobile Controls -->
+    <div id="mobile-controls">
+        <div class="movement-controls">
+            <div class="control-btn square-btn" id="left-btn">←</div>
+            <div class="control-btn square-btn" id="right-btn">→</div>
+        </div>
+        <div class="control-btn round-btn" id="shoot-btn">FIRE</div>
     </div>
 
     <div id="tutorial">
@@ -272,64 +346,9 @@
         let spawnRate = 120; // Frames between spawns
         let difficultyTimer = 0;
         
-        // Audio elements
-        const startSound = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==");
-        const shootSound = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==");
-        const enemyShootSound = new Audio("data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAAAA==");
-        
-        // Initialize audio contexts for sound generation
-        function initAudio() {
-            // Generate start sound (short beep)
-            const startContext = new (window.AudioContext || window.webkitAudioContext)();
-            const startOscillator = startContext.createOscillator();
-            const startGain = startContext.createGain();
-            
-            startOscillator.connect(startGain);
-            startGain.connect(startContext.destination);
-            
-            startOscillator.frequency.value = 440;
-            startOscillator.type = 'sine';
-            
-            startGain.gain.setValueAtTime(0.3, startContext.currentTime);
-            startGain.gain.exponentialRampToValueAtTime(0.01, startContext.currentTime + 0.5);
-            
-            startOscillator.start(startContext.currentTime);
-            startOscillator.stop(startContext.currentTime + 0.5);
-            
-            // Generate player shoot sound (laser-like)
-            const shootContext = new (window.AudioContext || window.webkitAudioContext)();
-            const shootOscillator = shootContext.createOscillator();
-            const shootGain = shootContext.createGain();
-            
-            shootOscillator.connect(shootGain);
-            shootGain.connect(shootContext.destination);
-            
-            shootOscillator.frequency.value = 800;
-            shootOscillator.type = 'sawtooth';
-            
-            shootGain.gain.setValueAtTime(0.2, shootContext.currentTime);
-            shootGain.gain.exponentialRampToValueAtTime(0.01, shootContext.currentTime + 0.1);
-            
-            shootOscillator.start(shootContext.currentTime);
-            shootOscillator.stop(shootContext.currentTime + 0.1);
-            
-            // Generate enemy shoot sound (deeper laser)
-            const enemyShootContext = new (window.AudioContext || window.webkitAudioContext)();
-            const enemyShootOscillator = enemyShootContext.createOscillator();
-            const enemyShootGain = enemyShootContext.createGain();
-            
-            enemyShootOscillator.connect(enemyShootGain);
-            enemyShootGain.connect(enemyShootContext.destination);
-            
-            enemyShootOscillator.frequency.value = 300;
-            enemyShootOscillator.type = 'square';
-            
-            enemyShootGain.gain.setValueAtTime(0.2, enemyShootContext.currentTime);
-            enemyShootGain.gain.exponentialRampToValueAtTime(0.01, enemyShootContext.currentTime + 0.2);
-            
-            enemyShootOscillator.start(enemyShootContext.currentTime);
-            enemyShootOscillator.stop(enemyShootContext.currentTime + 0.2);
-        }
+        // Mobile control state
+        let mobileLeft = false;
+        let mobileRight = false;
         
         // Player
         const player = {
@@ -372,10 +391,66 @@
             keys[e.key] = false;
         });
         
+        // Mobile controls event listeners
+        document.getElementById('left-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            mobileLeft = true;
+        });
+        
+        document.getElementById('left-btn').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            mobileLeft = false;
+        });
+        
+        document.getElementById('right-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            mobileRight = true;
+        });
+        
+        document.getElementById('right-btn').addEventListener('touchend', (e) => {
+            e.preventDefault();
+            mobileRight = false;
+        });
+        
+        document.getElementById('shoot-btn').addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            if (gameRunning) {
+                shoot();
+            }
+        });
+        
+        // Mouse events for testing on desktop
+        document.getElementById('left-btn').addEventListener('mousedown', () => {
+            mobileLeft = true;
+        });
+        
+        document.getElementById('left-btn').addEventListener('mouseup', () => {
+            mobileLeft = false;
+        });
+        
+        document.getElementById('left-btn').addEventListener('mouseleave', () => {
+            mobileLeft = false;
+        });
+        
+        document.getElementById('right-btn').addEventListener('mousedown', () => {
+            mobileRight = true;
+        });
+        
+        document.getElementById('right-btn').addEventListener('mouseup', () => {
+            mobileRight = false;
+        });
+        
+        document.getElementById('right-btn').addEventListener('mouseleave', () => {
+            mobileRight = false;
+        });
+        
+        document.getElementById('shoot-btn').addEventListener('mousedown', () => {
+            if (gameRunning) {
+                shoot();
+            }
+        });
+        
         function startGame() {
-            // Play start sound
-            playStartSound();
-            
             document.getElementById('startScreen').style.display = 'none';
             gameStarted = true;
             gameRunning = true;
@@ -541,11 +616,11 @@
                 spawnTimer = 0;
             }
             
-            // Move player
-            if (keys['ArrowLeft'] && player.x > 0) {
+            // Move player - keyboard controls
+            if ((keys['ArrowLeft'] || mobileLeft) && player.x > 0) {
                 player.x -= player.speed;
             }
-            if (keys['ArrowRight'] && player.x < canvas.width - player.width) {
+            if ((keys['ArrowRight'] || mobileRight) && player.x < canvas.width - player.width) {
                 player.x += player.speed;
             }
             
@@ -716,7 +791,9 @@
         }
         
         // Initialize audio on page load
-        window.addEventListener('load', initAudio);
+        window.addEventListener('load', function() {
+            // Call start sound function if needed
+        });
     </script>
 </body>
 </html>
